@@ -1,7 +1,8 @@
 // Brouzdání předpočítanými okruhy ve 3D mapě.
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
-import './napoveda.js?v=12';
+import './napoveda.js?v=13';
 import { startTour, seenTour } from './pruvodce.js?v=12';
+import { mapyUrl, colouredPoints } from './mapy.js?v=13';
 import { toGpx, gpxFileName } from './gpx.js?v=7';
 
 const $ = (id) => document.getElementById(id);
@@ -43,7 +44,7 @@ const isOut = (l) => rejected[l.id] !== undefined;
 
 let map, before = null, loops = [], selected = null, type = '', level = -1, shown = 24, flight = 0;
 const pins = new Map();
-let goalMarker, spot, models = null;
+let goalMarker, spot, models = null, onColour;
 
 async function start() {
   const [region, data, profiles, photos, marks, sights, style] = await Promise.all([
@@ -115,6 +116,7 @@ async function start() {
   map.addLayer({ id: 'vybrany-okraj', type: 'line', source: 'vybrany', layout: round, paint: { 'line-color': colour, 'line-width': 3, 'line-gap-width': 12 } }, firstLabel);
   map.addLayer({ id: 'vybrany', type: 'line', source: 'vybrany', layout: round, paint: { 'line-color': colour, 'line-width': 13, 'line-opacity': 0.5 } }, firstLabel);
 
+  onColour = colouredPoints(marks.lines);
   // Značené stezky leží nad okruhy: i = pořadí barvy, n = kolik barev vede souběžně.
   const trails = Object.entries(marks.lines).flatMap(([key, lines]) => key.split(',').map((c, i, all) => ({
     type: 'Feature', properties: { c, i, n: all.length }, geometry: { type: 'MultiLineString', coordinates: lines.map(decode) },
@@ -330,6 +332,7 @@ function select(l, fit) {
     el('a', { href: url, download: gpxFileName(l.goal.name) }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
+  const mapy = el('a', { className: 'plain', id: 'mapy', href: mapyUrl(l.line, onColour), target: '_blank', rel: 'noopener', textContent: 'Otevřít v Mapy.com' });
   const dl = el('dl', { className: 'stats' }, ...[['Délka', fmtKm(l.m)], ['Čas', `asi ${fmtTime(l)}`], ['Po značkách', fmtPct(l.marked)], ['Překryv', fmtPct(l.overlap)]]
     .map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
   const facts = [`Cíl: ${l.goal.type}${l.goal.ele ? `, ${l.goal.ele} m n. m.` : '.'}`];
@@ -354,7 +357,7 @@ function select(l, fit) {
   };
   $('detail').style.setProperty('--level', LEVELS[l.level].color);
   $('detail').replaceChildren(...[el('button', { type: 'button', className: 'plain', id: 'back', textContent: 'Zpátky na okruhy', onclick: close }), picture(l, true), licence,
-    el('h2', { textContent: l.goal.name }), badge(l), dl, el('div', { className: 'actions' }, fly, gpx), profile(l), ...facts.map((t) => el('p', { textContent: t })),
+    el('h2', { textContent: l.goal.name }), badge(l), dl, el('div', { className: 'actions' }, fly, mapy, gpx), profile(l), ...facts.map((t) => el('p', { textContent: t })),
     el('details', { open: wasOut }, el('summary', { textContent: wasOut ? 'Okruh je vyřazený' : 'Okruh se mi nelíbí' }), el('label', { htmlFor: 'reason', textContent: 'Co je na něm špatně?' }), reason, toggle)].filter(Boolean));
   $('detail').hidden = false;
   $('browse').hidden = true;

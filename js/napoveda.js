@@ -21,6 +21,7 @@ const TIPS = [
   ['#tour', 'Jak na to', 'Spustí průvodce, který tě mapou provede krok za krokem.'],
   ['#back', 'Zpátky na okruhy', 'Zavře detail a vrátí mapu tam, kde jsi brouzdal.'],
   ['#fly', 'Průlet nad trasou', 'Mapa tě provede celým okruhem z ptačí perspektivy. Dalším klepnutím let zastavíš.'],
+  ['#mapy', 'Otevřít v Mapy.com', 'Otevře trasu v turistické mapě na nové kartě, v mobilu v aplikaci. Mapy.com ji mezi body plánují samy, místy se může trochu lišit.'],
   ['#gpx', 'Trasa do mobilu (GPX)', 'Uloží trasu jako soubor GPX. Ten otevřeš v turistické aplikaci nebo v hodinkách.'],
   ['#toggle', 'Vyřazení okruhu', 'Přidá okruh na seznam vyřazených i s důvodem, nebo ho vrátí zpátky.'],
   ['#copy', 'Kopírovat vyřazené', 'Zkopíruje seznam i s důvody, abys ho mohl vložit do chatu.'],

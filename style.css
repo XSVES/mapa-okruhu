@@ -53,6 +53,7 @@ select { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); borde
 .source { margin: 0 0 14px; font-size: .82rem; color: var(--muted); }
 .source a { color: inherit; }
 .plain, .go { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+a.plain { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 .go { border-color: var(--pine); background: var(--pine); color: #fff; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px 14px; margin: 14px 0; }
