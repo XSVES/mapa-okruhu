@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Výletní okruhy – Plzeňský kraj</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+<div id="stage">
+  <div id="map" aria-label="3D mapa okruhů"></div>
+  <div id="base" role="group" aria-label="Podklad mapy" hidden>
+    <button type="button" data-base="mapa" aria-pressed="true">Mapa</button>
+    <button type="button" data-base="letecka" aria-pressed="false">Letecká</button>
+  </div>
+</div>
+<main id="panel">
+  <section id="browse">
+    <h1>Kam na výlet?</h1>
+    <div class="chips" id="type" role="group" aria-label="Cíl výletu">
+      <button type="button" data-type="" aria-pressed="true">Vše</button>
+      <button type="button" data-type="naučná stezka" aria-pressed="false">Naučné stezky</button>
+      <button type="button" data-type="vrchol" aria-pressed="false">Vrcholy</button>
+      <button type="button" data-type="rozhledna" aria-pressed="false">Rozhledny</button>
+      <button type="button" data-type="hrad" aria-pressed="false">Hrady</button>
+      <button type="button" data-type="vyhlídka" aria-pressed="false">Vyhlídky</button>
+    </div>
+    <div class="levels" id="level" role="group" aria-label="Náročnost">
+      <button type="button" data-level="0" aria-pressed="false">Lehká</button>
+      <button type="button" data-level="1" aria-pressed="false">Střední</button>
+      <button type="button" data-level="2" aria-pressed="false">Náročná</button>
+    </div>
+    <div class="row">
+      <select id="length" aria-label="Délka">
+        <option value="0-31">Všechny délky</option>
+        <option value="0-5">0 až 5 km</option>
+        <option value="5-10">5 až 10 km</option>
+        <option value="10-15">10 až 15 km</option>
+        <option value="15-20">15 až 20 km</option>
+        <option value="20-25">20 až 25 km</option>
+        <option value="25-31">25 až 30 km</option>
+      </select>
+      <label class="check"><input type="checkbox" id="pub"> Restaurace u trasy</label>
+    </div>
+    <p id="count" role="status">Načítám okruhy…</p>
+    <ul id="list"></ul>
+  </section>
+  <section id="detail" hidden></section>
+  <section id="review" hidden>
+    <p id="review-count"></p>
+    <button type="button" id="copy" class="plain">Zkopírovat seznam vyřazených</button>
+    <textarea id="copy-text" rows="5" readonly hidden aria-label="Seznam vyřazených okruhů"></textarea>
+  </section>
+</main>
+<script type="module" src="js/app.js?v=11"></script>
+</body>
+</html>
