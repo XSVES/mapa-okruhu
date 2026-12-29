@@ -395,6 +395,7 @@ function select(l, fit) {
   const dl = el('dl', { className: 'stats' }, ...[['Délka', fmtKm(l.m)], ['Čas', `asi ${fmtTime(l)}`], ['Po značkách', fmtPct(l.marked)], ['Překryv', fmtPct(l.overlap)]]
     .map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
   const facts = [`Cíl: ${l.goal.type}${l.goal.ele ? `, ${l.goal.ele} m n. m.` : '.'}`];
+  if (l.off > 60) facts.push(`Cíl leží asi ${Math.round(l.off / 10) * 10} m stranou, okruh vede kolem.`);
   if (l.also.length) facts.push(`Cestou ještě: ${l.also.map((g) => g.name).join(', ')}.`);
   if (l.colours.length) facts.push(`Značky: ${l.colours.map((c) => TRAILS[c]).join(', ')}.`);
   if (l.pubs.length) facts.push(`Restaurace u trasy: ${l.pubs.join(', ')}.`);
