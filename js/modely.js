@@ -95,7 +95,7 @@ function geometryOf(parts) {
 const MINOR = new Set(['kaple', 'kostel', 'strom', 'hospoda', 'voda', 'pristresek', 'pramen', 'mlyn', 'pomnik', 'dul', 'taboriste']);
 const PX = 46; // přibližná výška modelu na obrazovce
 
-/** places: [{ kind, name, lat, lon, zoom }], zoom = od jakého přiblížení se místo ukáže. Vrátí vrstvu pro map.addLayer; highlight(místo) jedno zvětší, onTop(px) hlásí jeho výšku na obrazovce. */
+/** places: [{ kind, name, lat, lon, zoom }], zoom = od jakého přiblížení se místo ukáže. Vrátí vrstvu pro map.addLayer; highlight(místo) jedno zvětší, pick(bod) najde model pod myší nebo prstem, onTop(px) hlásí jeho výšku na obrazovce. */
 export function modelLayer(MercatorCoordinate, places, centre, onTop) {
   const o = MercatorCoordinate.fromLngLat(centre), unit = o.meterInMercatorCoordinateUnits();
   const scene = new THREE.Scene(), camera = new THREE.Camera();
@@ -147,6 +147,24 @@ export function modelLayer(MercatorCoordinate, places, centre, onTop) {
       renderer.resetState();
       renderer.render(scene, camera);
       renderer.resetState();
+    },
+    pick({ x, y }) {
+      if (!renderer || map.getZoom() < 10.8) return null;
+      const { clientWidth: W, clientHeight: H } = map.getCanvas(), v = new THREE.Vector4();
+      const screen = (px, py, pz) => { v.set(px, py, pz, 1).applyMatrix4(camera.projectionMatrix); return v.w > 0 ? [((v.x / v.w + 1) / 2) * W, ((1 - v.y / v.w) / 2) * H] : null; };
+      let best = null;
+      for (const { p, mesh } of items) {
+        if (!mesh.visible) continue;
+        const { x: a, y: b, z: c } = mesh.position, size = mesh.scale.z, foot = screen(a, b, c);
+        if (!foot || Math.hypot(foot[0] - x, foot[1] - y) > 300) continue;
+        const top = screen(a, b, c + mesh.geometry.boundingBox.max.z * size), sides = [screen(a + size / 2, b, c), screen(a, b + size / 2, c)];
+        if (!top || !sides[0] || !sides[1]) continue;
+        const r = Math.max(12, ...sides.map((s) => Math.hypot(s[0] - foot[0], s[1] - foot[1])));
+        const dx = top[0] - foot[0], dy = top[1] - foot[1], t = Math.max(0, Math.min(1, ((x - foot[0]) * dx + (y - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
+        const off = Math.hypot(foot[0] + dx * t - x, foot[1] + dy * t - y) / r;
+        if (off <= 1 && (!best || off < best.off)) best = { p, off, height: Math.max(0, -dy) };
+      }
+      return best;
     },
     highlight(goal) {
       const far = (p) => Math.hypot((p.lat - goal.lat) * 111195, (p.lon - goal.lon) * 72200);

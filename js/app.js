@@ -2,7 +2,7 @@
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
 import './napoveda.js?v=13';
 import { startTour, seenTour } from './pruvodce.js?v=14';
-import { tidyIcons, iconInfo } from './ikonky.js?v=15';
+import { tidyIcons, iconInfo, placeInfo } from './ikonky.js?v=16';
 import { mapyUrl, colouredPoints } from './mapy.js?v=13';
 import { toGpx, gpxFileName } from './gpx.js?v=7';
 
@@ -134,10 +134,10 @@ async function start() {
   } }, firstLabel);
   // 3D modely míst u tras a jejich názvy. Bez nich mapa funguje dál.
   const places = sights.places.map(([kind, name, lat, lon, zoom]) => ({ kind, name, lat, lon, zoom }));
-  map.addSource('mista', { type: 'geojson', data: { type: 'FeatureCollection', features: places.map((p) => ({ type: 'Feature', properties: { name: p.name, zoom: p.zoom }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })) } });
+  map.addSource('mista', { type: 'geojson', data: { type: 'FeatureCollection', features: places.map((p, n) => ({ type: 'Feature', properties: { n, name: p.name, zoom: p.zoom }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })) } });
   map.addLayer({ id: 'mista', type: 'symbol', source: 'mista', minzoom: 12, filter: ['step', ['zoom'], ['<=', ['get', 'zoom'], 11.5], ...[12.5, 13, 13.5, 14, 14.5, 15, 15.5].flatMap((z) => [z, ['<=', ['get', 'zoom'], z - 0.4]]), 16, true],
     layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-anchor': 'top', 'text-offset': [0, 0.5], 'text-max-width': 9 }, paint: { 'text-color': '#16241d', 'text-halo-color': '#fff', 'text-halo-width': 1.8 } });
-  import('./modely.js?v=10').then(({ modelLayer }) => {
+  import('./modely.js?v=16').then(({ modelLayer }) => {
     models = modelLayer(maplibregl.MercatorCoordinate, places, [(b.minlon + b.maxlon) / 2, (b.minlat + b.maxlat) / 2], (px) => goalMarker.setOffset([0, -px])); // špendlík sedí na vrcholu modelu
     map.addLayer(models, firstLabel);
     if (selected) models.highlight(selected.goal);
@@ -150,19 +150,38 @@ async function start() {
   map.on('zoom', () => { for (const m of pins.values()) m.setOffset([0, pinLift()]); });
   // Ikonka má přednost před okruhem pod ní. Pár pixelů navíc, ať se do ní trefí i prst.
   const iconAt = ({ x, y }) => map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: icons })[0];
-  map.on('click', (e) => {
-    const f = iconAt(e.point);
-    if (!f) return;
-    const i = iconInfo(f);
-    note?.remove(); // pokaždé nový, otevřený popisek by se tímhle klepnutím sám zavřel
-    note = new maplibregl.Popup({ offset: 12, maxWidth: '260px', className: 'note' }).setLngLat(i.at).setDOMContent(el('div', {}, i.name && el('small', { textContent: i.kind }), el('b', { textContent: i.name ?? i.kind }),
-      el('a', { href: i.url, target: '_blank', rel: 'noopener', textContent: i.link }))).addTo(map);
+  // Místo s modelem: buď samotný model, nebo jeho název pod ním.
+  const placeAt = (point) => {
+    const hit = models?.pick(point);
+    if (hit) return hit;
+    const label = map.queryRenderedFeatures(point, { layers: ['mista'] })[0];
+    return label && { p: places[label.properties.n], height: 0 };
+  };
+  let placePhotos, turn = 0;
+  map.on('click', async (e) => {
+    const place = placeAt(e.point), icon = !place && iconAt(e.point), mine = ++turn;
+    if (!place && !icon) return;
+    const i = place ? placeInfo(place.p) : iconInfo(icon);
+    // Seznam fotek se stáhne až při prvním klepnutí na model.
+    const photo = place && (await (placePhotos ??= get('data/fotky-mist.json').catch(() => ({}))))[`${place.p.lat},${place.p.lon}`];
+    if (mine === turn) showNote(i, photo, place ? place.height : 0);
   });
-  map.on('mouseenter', icons, () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', icons, () => { map.getCanvas().style.cursor = ''; });
-  map.on('click', 'okruhy-klik', (e) => { if (!iconAt(e.point)) select(loops[e.features[0].properties.n], true); });
-  map.on('mouseenter', 'okruhy-klik', () => { map.getCanvas().style.cursor = 'pointer'; });
-  map.on('mouseleave', 'okruhy-klik', () => { map.getCanvas().style.cursor = ''; });
+  map.on('click', 'okruhy-klik', (e) => { if (!selected && !placeAt(e.point) && !iconAt(e.point)) select(loops[e.features[0].properties.n], true); });
+  // Klepnutí mimo vybraný okruh ho zruší. Když jen zavíralo popisek nebo zastavilo let, okruh zůstane. Chvilka čekání odliší dvojklik na přiblížení.
+  let leaving = 0, stopped = false;
+  map.getCanvas().addEventListener('pointerdown', () => { stopped = !!flight; }, { passive: true });
+  map.on('click', ({ point: { x, y }, point, originalEvent }) => {
+    clearTimeout(leaving);
+    if (!selected || stopped || note?.isOpen() || originalEvent.target !== map.getCanvas() || placeAt(point) || iconAt(point)) return;
+    if (map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]], { layers: ['vybrany', 'vybrany-okraj'] }).length) return;
+    const l = selected;
+    leaving = setTimeout(() => { if (selected === l && !flight) close(true); }, 280);
+  });
+  map.on('dblclick', () => clearTimeout(leaving));
+  map.on('mousemove', (e) => {
+    const hit = placeAt(e.point) || iconAt(e.point) || (!selected && map.queryRenderedFeatures(e.point, { layers: ['okruhy-klik'] }).length);
+    map.getCanvas().style.cursor = hit ? 'pointer' : '';
+  });
   map.on('moveend', () => { if (!selected && !flight) refresh(); });
   for (const ev of ['pointerdown', 'wheel']) map.getCanvas().addEventListener(ev, stopFlight, { passive: true });
 
@@ -247,6 +266,30 @@ function picture(l, big) {
   }
   if (!p || !big) box.append(shape(l));
   return box;
+}
+
+const credit = (p) => [el('a', { href: p.page, target: '_blank', rel: 'noopener', textContent: p.author }), ', ',
+  p.licenseUrl ? el('a', { href: p.licenseUrl, target: '_blank', rel: 'noopener', textContent: p.license }) : p.license, ', Wikimedia Commons'];
+
+/** Popisek místa v mapě: fotka, když ji máme, název a odkaz do Google Maps. lift = výška modelu v pixelech, ať ho popisek nezakryje. */
+function showNote(i, photo, lift) {
+  note?.remove(); // pokaždé nový, otevřený popisek by se tímhle klepnutím sám zavřel
+  const figure = photo && el('figure', {}, el('img', { alt: i.name || i.kind, src: photo.src, onerror: () => figure.remove() }), el('figcaption', {}, 'Foto: ', ...credit(photo)));
+  note = new maplibregl.Popup({ maxWidth: '260px', className: 'note', anchor: 'bottom', offset: [0, -lift - 10] })
+    .setLngLat(i.at).setDOMContent(el('div', {}, figure, i.name && el('small', { textContent: i.kind }), el('b', { textContent: i.name || i.kind }),
+      el('a', { href: i.url, target: '_blank', rel: 'noopener', textContent: photo && !i.url.includes('/search/') ? 'Další fotky v Google Maps' : i.link }))).addTo(map);
+  fitNote(note, 3);
+}
+
+/** Když popisek přečuhuje z mapy, mapa se posune, ať je vidět celý. V kopcích mapa zastaví o kus vedle, proto se cíl (aim) podle výsledku dorovná. */
+function fitNote(which, tries, aim = map.project(which.getLngLat())) {
+  if (which !== note || !note.isOpen() || !tries) return;
+  const n = note.getElement().getBoundingClientRect(), m = map.getContainer().getBoundingClientRect(), gap = 8;
+  const dx = Math.min(0, n.left - m.left - gap) + Math.max(0, n.right - m.right + gap), dy = Math.min(0, n.top - m.top - gap);
+  if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+  const to = { x: aim.x - dx, y: aim.y - dy };
+  map.once('moveend', () => fitNote(which, tries - 1, to));
+  map.easeTo({ center: note.getLngLat(), offset: [to.x - m.width / 2, to.y - m.height / 2], duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350 });
 }
 
 function refresh() {
@@ -356,8 +399,7 @@ function select(l, fit) {
   if (l.pubs.length) facts.push(`Restaurace u trasy: ${l.pubs.join(', ')}.`);
 
   const p = l.photo;
-  const licence = p && el('p', { className: 'source' }, p.place ? `U trasy: ${p.place}. Foto: ` : 'Foto: ', el('a', { href: p.page, target: '_blank', rel: 'noopener', textContent: p.author }), ', ',
-    p.licenseUrl ? el('a', { href: p.licenseUrl, target: '_blank', rel: 'noopener', textContent: p.license }) : p.license, ', Wikimedia Commons');
+  const licence = p && el('p', { className: 'source' }, p.place ? `U trasy: ${p.place}. Foto: ` : 'Foto: ', ...credit(p));
 
   const wasOut = isOut(l);
   const reason = el('textarea', { id: 'reason', rows: 2, value: rejected[l.id] ?? '', placeholder: 'Třeba: vede po silnici' });
@@ -416,7 +458,8 @@ function stopFlight() {
   if ($('fly')) $('fly').textContent = 'Proletět trasu';
 }
 
-function close() {
+/** stay = true nechá mapu, kde je. Jinak se vrátí tam, kde člověk brouzdal před výběrem. */
+function close(stay) {
   stopFlight();
   note?.remove();
   selected = null;
@@ -427,7 +470,7 @@ function close() {
   for (const [id, v] of Object.entries(VISIBLE)) map.setPaintProperty(id, 'line-opacity', v);
   $('detail').hidden = true;
   $('browse').hidden = false;
-  map.jumpTo(before); // zpátky tam, kde člověk brouzdal
+  if (stay !== true) map.jumpTo(before);
   refresh();
 }
 
