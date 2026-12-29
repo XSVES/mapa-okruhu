@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Výletní okruhy – Plzeňský kraj</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="stage">
@@ -17,7 +17,7 @@
 </div>
 <main id="panel">
   <section id="browse">
-    <h1>Kam na výlet?</h1>
+    <div class="top"><h1>Kam na výlet?</h1><button type="button" id="tour" class="plain" hidden>Jak na to</button></div>
     <div class="chips" id="type" role="group" aria-label="Cíl výletu">
       <button type="button" data-type="" aria-pressed="true">Vše</button>
       <button type="button" data-type="naučná stezka" aria-pressed="false">Naučné stezky</button>
@@ -53,6 +53,6 @@
     <textarea id="copy-text" rows="5" readonly hidden aria-label="Seznam vyřazených okruhů"></textarea>
   </section>
 </main>
-<script type="module" src="js/app.js?v=11"></script>
+<script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>

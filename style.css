@@ -77,6 +77,24 @@ textarea { display: block; width: 100%; margin: 6px 0 10px; padding: 10px; borde
 #tip { position: fixed; z-index: 10; top: 0; left: 0; width: max-content; max-width: min(260px, calc(100vw - 16px)); padding: 9px 12px; border-radius: 10px; background: var(--ink); color: #fff; font-size: .88rem; line-height: 1.4; pointer-events: none; box-shadow: 0 4px 16px #0004; }
 #tip b { display: block; }
 
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#tour { flex: none; min-height: 40px; padding: 0 13px; font-size: .92rem; }
+
+/* Úvodní průvodce */
+.touring #tip { display: none; }
+#tour-dim { position: fixed; z-index: 20; inset: 0; background: #0b1a13a8; }
+#tour-dim.clear { background: #0b1a1326; }
+#tour-ring { position: fixed; z-index: 21; top: 0; left: 0; border: 3px solid #ffc93c; border-radius: 12px; pointer-events: none; }
+#tour-ring::after { content: ''; position: absolute; inset: -3px; border: 3px solid #ffc93c; border-radius: 12px; animation: tour 1.3s ease-out infinite; }
+@keyframes tour { to { inset: -16px; border-radius: 22px; opacity: 0; } }
+#tour-box { position: fixed; z-index: 22; top: 0; left: 0; width: min(330px, calc(100vw - 20px)); padding: 16px 18px; border-radius: 16px; background: #fff; box-shadow: 0 8px 32px #0007; }
+#tour-box:focus { outline: none; }
+#tour-box small { color: var(--muted); }
+#tour-box b { display: block; font-size: 1.15rem; line-height: 1.25; }
+#tour-box .skip { min-height: 40px; padding: 0; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+#tour-box .go + .skip { margin-left: 10px; }
+@media (prefers-reduced-motion: reduce) { #tour-ring::after { animation: none; } }
+
 @media (min-width: 780px) {
   body { flex-direction: row-reverse; }
   #map .maplibregl-ctrl-bottom-right, #map .maplibregl-ctrl-bottom-left { bottom: 0; }

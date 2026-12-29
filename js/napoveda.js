@@ -18,6 +18,7 @@ const TIPS = [
   ['#detail .level', 'Náročnost', 'Počítá se z délky a stoupání: každých 100 m nahoru jako kilometr navíc. Terén a povrch v tom nejsou.'],
   ['#length', 'Délka okruhu', 'Ukáže jen okruhy ve zvoleném rozmezí.'],
   ['.check', 'Restaurace u trasy', 'Jen okruhy, které mají restauraci nebo hospodu do 120 m od cesty.'],
+  ['#tour', 'Jak na to', 'Spustí průvodce, který tě mapou provede krok za krokem.'],
   ['#back', 'Zpátky na okruhy', 'Zavře detail a vrátí mapu tam, kde jsi brouzdal.'],
   ['#fly', 'Průlet nad trasou', 'Mapa tě provede celým okruhem z ptačí perspektivy. Dalším klepnutím let zastavíš.'],
   ['#gpx', 'Trasa do mobilu (GPX)', 'Uloží trasu jako soubor GPX. Ten otevřeš v turistické aplikaci nebo v hodinkách.'],

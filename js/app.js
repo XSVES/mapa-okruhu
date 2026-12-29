@@ -1,6 +1,7 @@
 // Brouzdání předpočítanými okruhy ve 3D mapě.
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
-import './napoveda.js?v=10';
+import './napoveda.js?v=12';
+import { startTour, seenTour } from './pruvodce.js?v=12';
 import { toGpx, gpxFileName } from './gpx.js?v=7';
 
 const $ = (id) => document.getElementById(id);
@@ -183,6 +184,20 @@ async function start() {
   }
   for (const id of ['length', 'pub']) $(id).onchange = () => { shown = 24; refresh(); };
   refresh();
+
+  // Průvodce začíná i končí na celém kraji bez filtrů a na kreslené mapě.
+  const home = () => {
+    if (selected) close();
+    if (level >= 0) $('level').children[level].click();
+    $('length').selectedIndex = 0;
+    $('pub').checked = false;
+    $('base').children[0].click();
+    map.fitBounds([[b.minlon, b.minlat], [b.maxlon, b.maxlat]], { padding: 20, pitch: 0, bearing: 0, duration: 0 });
+    $('type').children[0].click();
+  };
+  $('tour').hidden = false;
+  $('tour').onclick = () => startTour(home);
+  if (!seenTour()) startTour(home);
 }
 
 /** Kulatá fotka stojí nad 3D modelem, z dálky bez modelů přímo na místě. */
@@ -369,6 +384,7 @@ function startFlight(l) {
   $('fly').textContent = 'Zastavit let';
   flight = -1;
   spot.setLngLat(along(l, 0)).addTo(map);
+  map.stop(); // doběhne předchozí pohyb, jinak by let začal bez nájezdu
   map.once('moveend', () => flight && begin());
   map.easeTo({ center: along(l, 0), bearing, pitch: 66, zoom: 14.3, duration: 1500 });
 }
