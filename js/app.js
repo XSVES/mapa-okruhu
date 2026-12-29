@@ -1,7 +1,8 @@
 // Brouzdání předpočítanými okruhy ve 3D mapě.
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
 import './napoveda.js?v=13';
-import { startTour, seenTour } from './pruvodce.js?v=12';
+import { startTour, seenTour } from './pruvodce.js?v=14';
+import { tidyIcons, iconInfo } from './ikonky.js?v=15';
 import { mapyUrl, colouredPoints } from './mapy.js?v=13';
 import { toGpx, gpxFileName } from './gpx.js?v=7';
 
@@ -44,7 +45,7 @@ const isOut = (l) => rejected[l.id] !== undefined;
 
 let map, before = null, loops = [], selected = null, type = '', level = -1, shown = 24, flight = 0;
 const pins = new Map();
-let goalMarker, spot, models = null, onColour;
+let goalMarker, spot, models = null, onColour, note;
 
 async function start() {
   const [region, data, profiles, photos, marks, sights, style] = await Promise.all([
@@ -63,6 +64,7 @@ async function start() {
     if (layer.type === 'line' && layer['source-layer'] === 'transportation' && /motorway|trunk|primary|secondary|tertiary|link|street|minor|service/.test(layer.id)) layer.paint['line-color'] = /casing/.test(layer.id) ? '#c3c8c3' : '#e9ebe8';
     if (JSON.stringify(layer.layout?.['text-field'] ?? '').includes('name')) layer.layout['text-field'] = ['coalesce', ['get', 'name:cs'], ['get', 'name']];
   }
+  const icons = tidyIcons(style);
   style.transition = { duration: 0, delay: 0 }; // s terénem by mapa zůstala napůl v přechodu
   const dem = { type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json', encoding: 'terrarium', tileSize: 512, maxzoom: 14 };
   const b = region.bounds;
@@ -146,7 +148,19 @@ async function start() {
   spot = new maplibregl.Marker({ element: el('div', { className: 'spot' }), opacityWhenCovered: '1' });
 
   map.on('zoom', () => { for (const m of pins.values()) m.setOffset([0, pinLift()]); });
-  map.on('click', 'okruhy-klik', (e) => select(loops[e.features[0].properties.n], true));
+  // Ikonka má přednost před okruhem pod ní. Pár pixelů navíc, ať se do ní trefí i prst.
+  const iconAt = ({ x, y }) => map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]], { layers: icons })[0];
+  map.on('click', (e) => {
+    const f = iconAt(e.point);
+    if (!f) return;
+    const i = iconInfo(f);
+    note?.remove(); // pokaždé nový, otevřený popisek by se tímhle klepnutím sám zavřel
+    note = new maplibregl.Popup({ offset: 12, maxWidth: '260px', className: 'note' }).setLngLat(i.at).setDOMContent(el('div', {}, i.name && el('small', { textContent: i.kind }), el('b', { textContent: i.name ?? i.kind }),
+      el('a', { href: i.url, target: '_blank', rel: 'noopener', textContent: i.link }))).addTo(map);
+  });
+  map.on('mouseenter', icons, () => { map.getCanvas().style.cursor = 'pointer'; });
+  map.on('mouseleave', icons, () => { map.getCanvas().style.cursor = ''; });
+  map.on('click', 'okruhy-klik', (e) => { if (!iconAt(e.point)) select(loops[e.features[0].properties.n], true); });
   map.on('mouseenter', 'okruhy-klik', () => { map.getCanvas().style.cursor = 'pointer'; });
   map.on('mouseleave', 'okruhy-klik', () => { map.getCanvas().style.cursor = ''; });
   map.on('moveend', () => { if (!selected && !flight) refresh(); });
@@ -314,6 +328,7 @@ function frame(l) {
 
 function select(l, fit) {
   stopFlight();
+  note?.remove();
   if (!selected) before = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
   if (selected !== l) { spot.remove(); $('panel').scrollTop = 0; }
   selected = l;
@@ -403,6 +418,7 @@ function stopFlight() {
 
 function close() {
   stopFlight();
+  note?.remove();
   selected = null;
   spot.remove();
   goalMarker.remove();

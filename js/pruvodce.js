@@ -4,13 +4,14 @@ const $ = (sel) => document.querySelector(sel);
 const pressed = (sel) => $(sel)?.getAttribute('aria-pressed') === 'true';
 const flying = () => $('#fly')?.textContent === 'Zastavit let';
 
-// at = kam kliknout, done = podle čeho se pozná, že je hotovo (bez něj stačí kliknutí), clear = neztmavovat mapu
+// at = kam kliknout, done = podle čeho se pozná, že je hotovo (bez něj stačí kliknutí), clear = neztmavovat mapu, info = jen ukázat, dál se jde tlačítkem v bublině
 const STEPS = [
   { at: '#type [data-type="rozhledna"]', title: 'Vyber si cíl', text: 'Kam to dnes bude? Klikni na Rozhledny. V mapě zůstanou jen okruhy, které vedou k rozhledně.', done: () => pressed('#type [data-type="rozhledna"]') },
   { at: '#level', title: 'Barva znamená náročnost', text: 'Modrozelená je lehká, oranžová střední a fialová náročná. Klikni na tu, která ti sedí.', done: () => $('#level [aria-pressed="true"]') },
   { at: '#list .card', title: 'Otevři okruh', text: 'Tady jsou okruhy, které teď vidíš v mapě. Klikni na první z nich.', done: () => !$('#detail').hidden },
   { at: '#fly', title: 'Proleť se nad trasou', text: 'Vidíš délku, čas i stoupání. Klikni na Proletět trasu a mapa tě vezme na okruh.', done: flying },
   { at: '#fly', title: 'Letíš!', text: 'Černobílý bod ukazuje, kde na trase jsi. Až se vynadíváš, klikni na Zastavit let.', done: () => !flying(), clear: true },
+  { at: '#mapy', title: 'Vezmi si trasu s sebou', text: 'Tohle tlačítko otevře okruh v Mapy.com na nové kartě, v mobilu v aplikaci. Trasa se tam může trochu lišit. Přesnou uložíš přes Stáhnout trasu.', info: true },
   { at: '#base [data-base="letecka"]', title: 'Podívej se na skutečnou krajinu', text: 'Klikni na Letecká a kreslenou mapu vystřídá letecký snímek.', done: () => pressed('#base [data-base="letecka"]'), clear: true },
   { at: '.maplibregl-ctrl-compass', title: 'Přepni pohled', text: 'Kompas přepíná šikmý pohled a pohled shora. Klikni na něj.', clear: true },
   { at: '#back', title: 'Zpátky k výběru', text: 'Klikni na Zpátky na okruhy a vrátíš se k seznamu.', done: () => $('#detail').hidden },
@@ -47,11 +48,11 @@ export function startTour(home) {
     const s = STEPS[n];
     if (!s) {
       home();
-      fill('Hotovo', 'A je to, umíš všechno!', 'Okruh otevřeš i kliknutím na barevnou čáru v mapě. V detailu si trasu můžeš stáhnout do mobilu. Průvodce znovu spustíš tlačítkem Jak na to.', button('go', 'Jdu vybírat výlet', end));
+      fill('Hotovo', 'A je to, umíš všechno!', 'Okruh otevřeš i kliknutím na barevnou čáru v mapě. Průvodce znovu spustíš tlačítkem Jak na to.', button('go', 'Jdu vybírat výlet', end));
       return;
     }
     target()?.scrollIntoView({ block: 'center', inline: 'center' });
-    fill(`Krok ${n + 1} z ${STEPS.length}`, s.title, s.text, button('skip', 'Přeskočit průvodce', end));
+    fill(`Krok ${n + 1} z ${STEPS.length}`, s.title, s.text, ...(s.info ? [button('go', 'Další', () => go(n + 1))] : []), button('skip', 'Přeskočit průvodce', end));
   }
 
   function end() {
@@ -74,6 +75,7 @@ export function startTour(home) {
     if (now === drawn) return;
     drawn = now;
     ring.hidden = !r;
+    ring.style.pointerEvents = STEPS[n]?.info ? 'auto' : 'none'; // jen ukázka, kliknutí se nepustí dál
     dim.classList.toggle('clear', !!STEPS[n]?.clear);
     if (!r) {
       dim.style.clipPath = '';
@@ -93,14 +95,14 @@ export function startTour(home) {
 
   function onClick(e) {
     const s = STEPS[n];
-    if (s && !s.done && e.target.closest?.(s.at)) go(n + 1);
+    if (s && !s.done && !s.info && e.target.closest?.(s.at)) go(n + 1);
   }
   // Klávesnice: Esc průvodce zavře, Tab přechází jen mezi správným tlačítkem a bublinou.
   function onKey(e) {
     if (e.key === 'Escape') { e.preventDefault(); end(); return; }
     if (e.key !== 'Tab') return;
     e.preventDefault();
-    const at = target(), all = [...(at?.matches('button') ? [at] : at?.querySelectorAll('button') ?? []), ...box.querySelectorAll('button')], i = all.indexOf(document.activeElement);
+    const at = STEPS[n]?.info ? null : target(), all = [...(at?.matches('button') ? [at] : at?.querySelectorAll('button') ?? []), ...box.querySelectorAll('button')], i = all.indexOf(document.activeElement);
     all[i < 0 ? (e.shiftKey ? all.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
   }
   dim.onclick = () => { for (const e of [ring, box]) e.animate?.([{ translate: '0' }, { translate: '-7px' }, { translate: '7px' }, { translate: '0' }], { duration: 110, iterations: 2 }); };
