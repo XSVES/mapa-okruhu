@@ -166,7 +166,6 @@ async function start() {
     const photo = place && (await (placePhotos ??= get('data/fotky-mist.json').catch(() => ({}))))[`${place.p.lat},${place.p.lon}`];
     if (mine === turn) showNote(i, photo, place ? place.height : 0);
   });
-  map.on('click', 'okruhy-klik', (e) => { if (!selected && !placeAt(e.point) && !iconAt(e.point)) select(loops[e.features[0].properties.n], true); });
   // Klepnutí mimo vybraný okruh ho zruší. Když jen zavíralo popisek nebo zastavilo let, okruh zůstane. Chvilka čekání odliší dvojklik na přiblížení.
   let leaving = 0, stopped = false;
   map.getCanvas().addEventListener('pointerdown', () => { stopped = !!flight; }, { passive: true });
@@ -178,6 +177,8 @@ async function start() {
     leaving = setTimeout(() => { if (selected === l && !flight) close(true); }, 280);
   });
   map.on('dblclick', () => clearTimeout(leaving));
+  // Až po předchozím: jinak by klepnutí, které okruh vybere, platilo zároveň jako klepnutí mimo něj.
+  map.on('click', 'okruhy-klik', (e) => { if (!selected && !placeAt(e.point) && !iconAt(e.point)) select(loops[e.features[0].properties.n], true); });
   map.on('mousemove', (e) => {
     const hit = placeAt(e.point) || iconAt(e.point) || (!selected && map.queryRenderedFeatures(e.point, { layers: ['okruhy-klik'] }).length);
     map.getCanvas().style.cursor = hit ? 'pointer' : '';
